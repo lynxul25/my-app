@@ -32,7 +32,7 @@ export default function RootLayout() {
 
   return (
     <PostHogProvider 
-      apiKey="phc_AhTiPiOFvVRSzrQFgubb80YGueZQ2oenhFYCA0bxJ0j" 
+      apiKey="OBFUSCATED" 
       options={posthogOptions}
     >
       <PostHogSurveyProvider>
