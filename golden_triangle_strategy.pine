@@ -231,7 +231,10 @@ if not na(entry_price) and not na(stop_loss)
         tp3 := entry_price + (risk * 4.236)
 
     // Trailing stop (moves up with price)
-    highest_since_entry = ta.highest(high, ta.barssince(entry_signal or perfect_entry))
+    // Ensure bars_since is at least 1 to avoid ta.highest error
+    bars_since_entry = ta.barssince(entry_signal or perfect_entry)
+    valid_bars = na(bars_since_entry) ? 1 : math.max(bars_since_entry, 1)
+    highest_since_entry = ta.highest(high, valid_bars)
     trailing_stop := highest_since_entry - (atr_value * trailing_stop_atr)
 
 // Exit signals based on indicator deterioration
