@@ -1,0 +1,257 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © GoldenTriangleStrategy
+
+//@version=5
+indicator("Golden Triangle Strategy - Long Setup", overlay=true, max_labels_count=500)
+
+// ============================================================================
+// STRATEGY OVERVIEW
+// ============================================================================
+// This strategy combines multiple technical indicators to identify high-probability
+// long entries based on the "Golden Triangle" setup:
+// 1. Moving Averages Alignment (Weekly: 21 > 50 > 200 > 330)
+// 2. MACD-H in "Winter" zone (below centerline) ready to cross positive
+// 3. Stochastic Slow breaking above 20 (predicts MACD-H crossover)
+// 4. RSI above 50 and rising
+// 5. TTM Squeeze firing positive (volume expansion)
+//
+// Note: Positioning (GEX/DEX) and Order Flow analysis must be done externally
+// as they require options data not available in Pine Script
+// ============================================================================
+
+// ============================================================================
+// INPUT SETTINGS
+// ============================================================================
+
+// Moving Average Settings
+ma_type = input.string("EMA", "MA Type", options=["SMA", "EMA"], group="Moving Averages")
+show_mas = input.bool(true, "Show Moving Averages", group="Moving Averages")
+ma_21_color = input.color(color.rgb(255, 235, 59), "21 MA Color", group="Moving Averages")
+ma_50_color = input.color(color.rgb(255, 152, 0), "50 MA Color", group="Moving Averages")
+ma_200_color = input.color(color.rgb(244, 67, 54), "200 MA Color", group="Moving Averages")
+ma_330_color = input.color(color.rgb(156, 39, 176), "330 MA Color", group="Moving Averages")
+
+// MACD Settings
+macd_fast = input.int(12, "MACD Fast Length", group="MACD")
+macd_slow = input.int(26, "MACD Slow Length", group="MACD")
+macd_signal = input.int(9, "MACD Signal Length", group="MACD")
+
+// Stochastic Settings
+stoch_k = input.int(14, "Stochastic %K Length", group="Stochastic")
+stoch_d = input.int(3, "Stochastic %D Smoothing", group="Stochastic")
+stoch_smooth = input.int(3, "Stochastic Slowing", group="Stochastic")
+stoch_threshold = input.int(20, "Stochastic Threshold", group="Stochastic")
+
+// RSI Settings
+rsi_length = input.int(14, "RSI Length", group="RSI")
+rsi_threshold = input.int(50, "RSI Threshold", group="RSI")
+
+// TTM Squeeze Settings
+bb_length = input.int(20, "Bollinger Bands Length", group="TTM Squeeze")
+bb_mult = input.float(2.0, "Bollinger Bands Mult", group="TTM Squeeze")
+kc_length = input.int(20, "Keltner Channel Length", group="TTM Squeeze")
+kc_mult = input.float(1.5, "Keltner Channel Mult", group="TTM Squeeze")
+
+// Alert Settings
+show_signals = input.bool(true, "Show Entry Signals", group="Alerts")
+show_labels = input.bool(true, "Show Condition Labels", group="Alerts")
+
+// ============================================================================
+// MOVING AVERAGES - WEEKLY TIMEFRAME
+// ============================================================================
+
+// Request weekly data for moving averages
+request_ma(length, ma_type) =>
+    ma_value = ma_type == "EMA" ? ta.ema(close, length) : ta.sma(close, length)
+    request.security(syminfo.tickerid, "W", ma_value, gaps=barmerge.gaps_off)
+
+ma_21_weekly = request_ma(21, ma_type)
+ma_50_weekly = request_ma(50, ma_type)
+ma_200_weekly = request_ma(200, ma_type)
+ma_330_weekly = request_ma(330, ma_type)
+
+// Check if MAs are in correct order (bullish alignment)
+ma_aligned = ma_21_weekly > ma_50_weekly and ma_50_weekly > ma_200_weekly and ma_200_weekly > ma_330_weekly
+
+// Plot moving averages
+plot(show_mas ? ma_21_weekly : na, "21 MA (Weekly)", ma_21_color, 2)
+plot(show_mas ? ma_50_weekly : na, "50 MA (Weekly)", ma_50_color, 2)
+plot(show_mas ? ma_200_weekly : na, "200 MA (Weekly)", ma_200_color, 2)
+plot(show_mas ? ma_330_weekly : na, "330 MA (Weekly)", ma_330_color, 2)
+
+// ============================================================================
+// MACD HISTOGRAM
+// ============================================================================
+
+[macd_line, signal_line, macd_hist] = ta.macd(close, macd_fast, macd_slow, macd_signal)
+
+// MACD-H conditions
+macd_in_winter = macd_hist < 0  // Below centerline
+macd_rising = macd_hist > macd_hist[1]  // Rising
+macd_crossover = ta.crossover(macd_hist, 0)  // Just crossed positive
+macd_near_crossover = macd_in_winter and macd_rising and macd_hist > macd_hist[1] and macd_hist > macd_hist[2]  // Ready to cross
+
+macd_condition = macd_in_winter and macd_rising
+
+// ============================================================================
+// STOCHASTIC SLOW
+// ============================================================================
+
+stoch_k_value = ta.sma(ta.stoch(close, high, low, stoch_k), stoch_smooth)
+stoch_d_value = ta.sma(stoch_k_value, stoch_d)
+
+// Stochastic conditions
+stoch_above_threshold = stoch_k_value > stoch_threshold
+stoch_crossover = ta.crossover(stoch_k_value, stoch_threshold)
+stoch_rising = stoch_k_value > stoch_k_value[1]
+
+stoch_condition = stoch_crossover or (stoch_above_threshold and stoch_rising)
+
+// ============================================================================
+// RSI
+// ============================================================================
+
+rsi_value = ta.rsi(close, rsi_length)
+
+// RSI conditions
+rsi_above_50 = rsi_value > rsi_threshold
+rsi_rising = rsi_value > rsi_value[1]
+
+rsi_condition = rsi_above_50 and rsi_rising
+
+// ============================================================================
+// TTM SQUEEZE
+// ============================================================================
+
+// Bollinger Bands
+bb_basis = ta.sma(close, bb_length)
+bb_dev = bb_mult * ta.stdev(close, bb_length)
+bb_upper = bb_basis + bb_dev
+bb_lower = bb_basis - bb_dev
+
+// Keltner Channels
+kc_basis = ta.sma(close, kc_length)
+kc_range = kc_mult * ta.atr(kc_length)
+kc_upper = kc_basis + kc_range
+kc_lower = kc_basis - kc_range
+
+// Squeeze is ON when Bollinger Bands are inside Keltner Channels
+squeeze_on = (bb_lower > kc_lower) and (bb_upper < kc_upper)
+
+// Momentum calculation for TTM Squeeze
+highest_high = ta.highest(high, kc_length)
+lowest_low = ta.lowest(low, kc_length)
+avg_hl = (highest_high + lowest_low) / 2
+avg_close = (bb_basis + avg_hl) / 2
+momentum = ta.linreg(close - avg_close, kc_length, 0)
+
+// TTM Squeeze conditions
+squeeze_fire = not squeeze_on and squeeze_on[1]  // Squeeze just released
+momentum_positive = momentum > 0 and momentum > momentum[1]  // Positive and rising
+ttm_condition = squeeze_fire and momentum_positive
+
+// ============================================================================
+// COMPLETE SETUP CONDITIONS
+// ============================================================================
+
+// Core 4 conditions (without TTM Squeeze as it's optional)
+core_conditions = ma_aligned and macd_condition and stoch_condition and rsi_condition
+
+// All conditions including TTM Squeeze (best case scenario)
+all_conditions = core_conditions and ttm_condition
+
+// Golden Triangle Setup (Technical + Positioning + Order Flow)
+// Note: Positioning and Order Flow must be verified externally
+technical_setup = core_conditions
+
+// ============================================================================
+// VISUAL SIGNALS
+// ============================================================================
+
+// Background color for when MAs are aligned
+bgcolor(ma_aligned ? color.new(color.green, 95) : na, title="MA Aligned Background")
+
+// Entry signal (when core conditions are met)
+entry_signal = core_conditions and not core_conditions[1]
+perfect_entry = all_conditions and not all_conditions[1]
+
+// Plot entry signals
+plotshape(show_signals and entry_signal ? true : na, "Entry Signal", shape.triangleup, location.belowbar, color.green, size=size.small)
+plotshape(show_signals and perfect_entry ? true : na, "Perfect Entry (w/ TTM)", shape.triangleup, location.belowbar, color.rgb(0, 255, 0), size=size.normal)
+
+// Labels for condition status
+if show_labels and barstate.islast
+    var table status_table = table.new(position.top_right, 2, 7, border_width=1)
+
+    // Header
+    table.cell(status_table, 0, 0, "Indicator", text_color=color.white, bgcolor=color.gray)
+    table.cell(status_table, 1, 0, "Status", text_color=color.white, bgcolor=color.gray)
+
+    // MA Alignment
+    table.cell(status_table, 0, 1, "MA Alignment (W)", text_color=color.white)
+    table.cell(status_table, 1, 1, ma_aligned ? "✓ PASS" : "✗ FAIL",
+         text_color=color.white, bgcolor=ma_aligned ? color.green : color.red)
+
+    // MACD-H
+    table.cell(status_table, 0, 2, "MACD-H Winter", text_color=color.white)
+    table.cell(status_table, 1, 2, macd_condition ? "✓ PASS" : "✗ FAIL",
+         text_color=color.white, bgcolor=macd_condition ? color.green : color.red)
+
+    // Stochastic
+    table.cell(status_table, 0, 3, "Stochastic > 20", text_color=color.white)
+    table.cell(status_table, 1, 3, stoch_condition ? "✓ PASS" : "✗ FAIL",
+         text_color=color.white, bgcolor=stoch_condition ? color.green : color.red)
+
+    // RSI
+    table.cell(status_table, 0, 4, "RSI > 50 Rising", text_color=color.white)
+    table.cell(status_table, 1, 4, rsi_condition ? "✓ PASS" : "✗ FAIL",
+         text_color=color.white, bgcolor=rsi_condition ? color.green : color.red)
+
+    // TTM Squeeze
+    table.cell(status_table, 0, 5, "TTM Squeeze Fire", text_color=color.white)
+    table.cell(status_table, 1, 5, ttm_condition ? "✓ PASS" : "✗ FAIL",
+         text_color=color.white, bgcolor=ttm_condition ? color.green : color.orange)
+
+    // Overall Status
+    table.cell(status_table, 0, 6, "SETUP STATUS", text_color=color.white, bgcolor=color.navy)
+    table.cell(status_table, 1, 6,
+         all_conditions ? "🚀 PERFECT" : technical_setup ? "✓ READY" : "⏳ WAIT",
+         text_color=color.white,
+         bgcolor=all_conditions ? color.rgb(0, 255, 0) : technical_setup ? color.green : color.gray)
+
+// ============================================================================
+// ALERTS
+// ============================================================================
+
+alertcondition(entry_signal, "Core Setup Complete", "Golden Triangle: Core 4 conditions met!")
+alertcondition(perfect_entry, "Perfect Setup (w/ TTM)", "Golden Triangle: ALL 5 conditions met - Perfect Entry!")
+alertcondition(ma_aligned and not ma_aligned[1], "MA Alignment Achieved", "Weekly MAs aligned: 21>50>200>330")
+alertcondition(macd_crossover, "MACD-H Crossed Positive", "MACD Histogram crossed above zero")
+alertcondition(stoch_crossover, "Stochastic Above 20", "Stochastic crossed above 20 threshold")
+
+// ============================================================================
+// NOTES FOR TRADER
+// ============================================================================
+//
+// REMEMBER TO CHECK EXTERNALLY:
+// 1. Positioning (GEX/DEX) - Are market makers working FOR your trade?
+//    - Check for supportive call delta ITM and OTM
+//    - Minimal put delta ITM
+//    - Watch for put walls as resistance
+//
+// 2. Order Flow - Is smart money entering?
+//    - Look for unusual bullish flows
+//    - Large premium size relative to typical volume
+//    - Multiple days of consistent bullish flow is best
+//
+// 3. Stop Loss Placement:
+//    - Below the technical level that triggered your entry
+//    - Below VWAP, 50 MA, or put wall support
+//    - Use proper risk management
+//
+// 4. Entry Timing:
+//    - Wait for technical breakout confirmation
+//    - Horizontal: Close ABOVE resistance
+//    - Diagonal: Break through trendline with volume
+//
+// ============================================================================
