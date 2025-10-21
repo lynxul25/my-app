@@ -292,27 +292,27 @@ if show_labels and barstate.islast
     table.cell(status_table, 1, 0, "Status", text_color=color.white, bgcolor=color.gray)
 
     // MA Alignment
-    table.cell(status_table, 0, 1, "MA Alignment (W)", text_color=color.white)
+    table.cell(status_table, 0, 1, "MA Alignment (W)", text_color=color.white, bgcolor=color.rgb(60, 60, 60))
     table.cell(status_table, 1, 1, ma_aligned ? "✓ PASS" : "✗ FAIL",
          text_color=color.white, bgcolor=ma_aligned ? color.green : color.red)
 
     // MACD-H
-    table.cell(status_table, 0, 2, "MACD-H Winter", text_color=color.white)
+    table.cell(status_table, 0, 2, "MACD-H Winter", text_color=color.white, bgcolor=color.rgb(60, 60, 60))
     table.cell(status_table, 1, 2, macd_condition ? "✓ PASS" : "✗ FAIL",
          text_color=color.white, bgcolor=macd_condition ? color.green : color.red)
 
     // Stochastic
-    table.cell(status_table, 0, 3, "Stochastic > 20", text_color=color.white)
+    table.cell(status_table, 0, 3, "Stochastic > 20", text_color=color.white, bgcolor=color.rgb(60, 60, 60))
     table.cell(status_table, 1, 3, stoch_condition ? "✓ PASS" : "✗ FAIL",
          text_color=color.white, bgcolor=stoch_condition ? color.green : color.red)
 
     // RSI
-    table.cell(status_table, 0, 4, "RSI > 50 Rising", text_color=color.white)
+    table.cell(status_table, 0, 4, "RSI > 50 Rising", text_color=color.white, bgcolor=color.rgb(60, 60, 60))
     table.cell(status_table, 1, 4, rsi_condition ? "✓ PASS" : "✗ FAIL",
          text_color=color.white, bgcolor=rsi_condition ? color.green : color.red)
 
     // TTM Squeeze
-    table.cell(status_table, 0, 5, "TTM Squeeze Fire", text_color=color.white)
+    table.cell(status_table, 0, 5, "TTM Squeeze Fire", text_color=color.white, bgcolor=color.rgb(60, 60, 60))
     table.cell(status_table, 1, 5, ttm_condition ? "✓ PASS" : "✗ FAIL",
          text_color=color.white, bgcolor=ttm_condition ? color.green : color.orange)
 
