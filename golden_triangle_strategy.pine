@@ -56,6 +56,20 @@ kc_mult = input.float(1.5, "Keltner Channel Mult", group="TTM Squeeze")
 show_signals = input.bool(true, "Show Entry Signals", group="Alerts")
 show_labels = input.bool(true, "Show Condition Labels", group="Alerts")
 
+// Take Profit Settings
+show_tp_levels = input.bool(true, "Show Take Profit Levels", group="Take Profit & Exit")
+tp_method = input.string("ATR Multiple", "TP Calculation Method", options=["ATR Multiple", "Fibonacci", "Risk/Reward Ratio", "All"], group="Take Profit & Exit")
+atr_length = input.int(14, "ATR Length", group="Take Profit & Exit")
+atr_mult_tp1 = input.float(2.0, "ATR Mult for TP1", group="Take Profit & Exit", tooltip="First target at 2x ATR")
+atr_mult_tp2 = input.float(3.5, "ATR Mult for TP2", group="Take Profit & Exit", tooltip="Second target at 3.5x ATR")
+atr_mult_tp3 = input.float(5.0, "ATR Mult for TP3", group="Take Profit & Exit", tooltip="Third target at 5x ATR")
+rr_ratio_tp1 = input.float(2.0, "Risk/Reward for TP1", group="Take Profit & Exit")
+rr_ratio_tp2 = input.float(3.0, "Risk/Reward for TP2", group="Take Profit & Exit")
+rr_ratio_tp3 = input.float(5.0, "Risk/Reward for TP3", group="Take Profit & Exit")
+show_stop_loss = input.bool(true, "Show Stop Loss Level", group="Take Profit & Exit")
+show_exit_signals = input.bool(true, "Show Exit Signals", group="Take Profit & Exit")
+trailing_stop_atr = input.float(1.5, "Trailing Stop (ATR Multiple)", group="Take Profit & Exit")
+
 // ============================================================================
 // MOVING AVERAGES - WEEKLY TIMEFRAME
 // ============================================================================
@@ -165,19 +179,109 @@ all_conditions = core_conditions and ttm_condition
 technical_setup = core_conditions
 
 // ============================================================================
+// TAKE PROFIT AND EXIT MANAGEMENT
+// ============================================================================
+
+// Track entry price and calculate stop loss
+var float entry_price = na
+var float stop_loss = na
+var bool in_position = false
+
+// Entry signal (when core conditions are met)
+entry_signal = core_conditions and not core_conditions[1]
+perfect_entry = all_conditions and not all_conditions[1]
+
+// Store entry price when signal occurs
+if entry_signal or perfect_entry
+    entry_price := close
+    // Stop loss below recent swing low or key MA
+    swing_low = ta.lowest(low, 20)
+    ma_50_daily = ma_type == "EMA" ? ta.ema(close, 50) : ta.sma(close, 50)
+    stop_loss := math.min(swing_low, ma_50_daily) * 0.99  // 1% below swing low or 50MA
+    in_position := true
+
+// ATR for dynamic targets
+atr_value = ta.atr(atr_length)
+
+// Calculate take profit levels based on selected method
+var float tp1 = na
+var float tp2 = na
+var float tp3 = na
+var float trailing_stop = na
+
+if not na(entry_price) and not na(stop_loss)
+    risk = entry_price - stop_loss
+
+    // ATR-based targets
+    if tp_method == "ATR Multiple" or tp_method == "All"
+        tp1 := entry_price + (atr_value * atr_mult_tp1)
+        tp2 := entry_price + (atr_value * atr_mult_tp2)
+        tp3 := entry_price + (atr_value * atr_mult_tp3)
+
+    // Risk/Reward ratio targets
+    if tp_method == "Risk/Reward Ratio" or tp_method == "All"
+        tp1 := entry_price + (risk * rr_ratio_tp1)
+        tp2 := entry_price + (risk * rr_ratio_tp2)
+        tp3 := entry_price + (risk * rr_ratio_tp3)
+
+    // Fibonacci extension targets (1.618, 2.618, 4.236)
+    if tp_method == "Fibonacci"
+        tp1 := entry_price + (risk * 1.618)
+        tp2 := entry_price + (risk * 2.618)
+        tp3 := entry_price + (risk * 4.236)
+
+    // Trailing stop (moves up with price)
+    highest_since_entry = ta.highest(high, ta.barssince(entry_signal or perfect_entry))
+    trailing_stop := highest_since_entry - (atr_value * trailing_stop_atr)
+
+// Exit signals based on indicator deterioration
+exit_ma_break = close < ma_50_weekly  // Broke below 50 MA weekly
+exit_rsi_weak = rsi_value < 40  // RSI weakening significantly
+exit_macd_negative = macd_hist < 0 and macd_hist < macd_hist[1]  // MACD turned negative and falling
+exit_stoch_oversold = stoch_k_value < 20  // Stochastic back below 20
+
+// Combined exit signal (when multiple conditions deteriorate)
+exit_signal = in_position and (exit_ma_break or (exit_rsi_weak and exit_macd_negative))
+
+// Reset position tracking on exit
+if exit_signal
+    in_position := false
+    entry_price := na
+    stop_loss := na
+
+// ============================================================================
 // VISUAL SIGNALS
 // ============================================================================
 
 // Background color for when MAs are aligned
 bgcolor(ma_aligned ? color.new(color.green, 95) : na, title="MA Aligned Background")
 
-// Entry signal (when core conditions are met)
-entry_signal = core_conditions and not core_conditions[1]
-perfect_entry = all_conditions and not all_conditions[1]
-
 // Plot entry signals
 plotshape(show_signals and entry_signal ? true : na, "Entry Signal", shape.triangleup, location.belowbar, color.green, size=size.small)
 plotshape(show_signals and perfect_entry ? true : na, "Perfect Entry (w/ TTM)", shape.triangleup, location.belowbar, color.rgb(0, 255, 0), size=size.normal)
+
+// Plot exit signals
+plotshape(show_exit_signals and exit_signal ? true : na, "Exit Signal", shape.triangledown, location.abovebar, color.red, size=size.small)
+
+// Plot Take Profit Levels
+plot(show_tp_levels and not na(tp1) ? tp1 : na, "TP1", color.rgb(0, 255, 0), 1, plot.style_linebr, display=display.all)
+plot(show_tp_levels and not na(tp2) ? tp2 : na, "TP2", color.rgb(0, 200, 0), 1, plot.style_linebr, display=display.all)
+plot(show_tp_levels and not na(tp3) ? tp3 : na, "TP3", color.rgb(0, 150, 0), 1, plot.style_linebr, display=display.all)
+
+// Plot Stop Loss
+plot(show_stop_loss and not na(stop_loss) ? stop_loss : na, "Stop Loss", color.red, 2, plot.style_linebr, display=display.all)
+
+// Plot Trailing Stop
+plot(show_stop_loss and not na(trailing_stop) ? trailing_stop : na, "Trailing Stop", color.orange, 1, plot.style_circles, display=display.all)
+
+// Labels for TP levels and Stop Loss
+if show_tp_levels and barstate.islast and not na(entry_price)
+    label.new(bar_index, tp1, "TP1: " + str.tostring(tp1, "#.##"), style=label.style_label_left, color=color.rgb(0, 255, 0), textcolor=color.white, size=size.small)
+    label.new(bar_index, tp2, "TP2: " + str.tostring(tp2, "#.##"), style=label.style_label_left, color=color.rgb(0, 200, 0), textcolor=color.white, size=size.small)
+    label.new(bar_index, tp3, "TP3: " + str.tostring(tp3, "#.##"), style=label.style_label_left, color=color.rgb(0, 150, 0), textcolor=color.white, size=size.small)
+
+if show_stop_loss and barstate.islast and not na(stop_loss)
+    label.new(bar_index, stop_loss, "SL: " + str.tostring(stop_loss, "#.##"), style=label.style_label_left, color=color.red, textcolor=color.white, size=size.small)
 
 // Labels for condition status
 if show_labels and barstate.islast
@@ -223,11 +327,27 @@ if show_labels and barstate.islast
 // ALERTS
 // ============================================================================
 
+// Entry Alerts
 alertcondition(entry_signal, "Core Setup Complete", "Golden Triangle: Core 4 conditions met!")
 alertcondition(perfect_entry, "Perfect Setup (w/ TTM)", "Golden Triangle: ALL 5 conditions met - Perfect Entry!")
 alertcondition(ma_aligned and not ma_aligned[1], "MA Alignment Achieved", "Weekly MAs aligned: 21>50>200>330")
 alertcondition(macd_crossover, "MACD-H Crossed Positive", "MACD Histogram crossed above zero")
 alertcondition(stoch_crossover, "Stochastic Above 20", "Stochastic crossed above 20 threshold")
+
+// Take Profit Alerts
+tp1_hit = in_position and not na(tp1) and high >= tp1
+tp2_hit = in_position and not na(tp2) and high >= tp2
+tp3_hit = in_position and not na(tp3) and high >= tp3
+
+alertcondition(tp1_hit, "TP1 Hit", "Take Profit 1 reached! Consider taking partial profits.")
+alertcondition(tp2_hit, "TP2 Hit", "Take Profit 2 reached! Consider taking more profits.")
+alertcondition(tp3_hit, "TP3 Hit", "Take Profit 3 reached! Final target hit!")
+
+// Exit Alerts
+alertcondition(exit_signal, "Exit Signal", "Exit conditions triggered - consider closing position!")
+alertcondition(in_position and low <= stop_loss, "Stop Loss Hit", "Stop loss level hit!")
+alertcondition(exit_ma_break, "Broke Below 50 MA", "Price broke below 50 MA weekly - weakness detected")
+alertcondition(exit_rsi_weak and exit_macd_negative, "Momentum Weakening", "RSI and MACD showing weakness - watch position")
 
 // ============================================================================
 // NOTES FOR TRADER
@@ -244,14 +364,28 @@ alertcondition(stoch_crossover, "Stochastic Above 20", "Stochastic crossed above
 //    - Large premium size relative to typical volume
 //    - Multiple days of consistent bullish flow is best
 //
-// 3. Stop Loss Placement:
-//    - Below the technical level that triggered your entry
-//    - Below VWAP, 50 MA, or put wall support
-//    - Use proper risk management
-//
-// 4. Entry Timing:
+// 3. Entry Timing:
 //    - Wait for technical breakout confirmation
 //    - Horizontal: Close ABOVE resistance
 //    - Diagonal: Break through trendline with volume
+//
+// 4. Take Profit Strategy (Scale Out):
+//    - TP1: Take 30-50% of position off (secure profits)
+//    - TP2: Take another 30% off (let runners run)
+//    - TP3: Final exit or trailing stop
+//    - Move stop to breakeven after TP1 hit
+//    - Use trailing stop after TP2 for remaining position
+//
+// 5. Stop Loss Management:
+//    - Initial: Below entry trigger level (swing low, 50MA, put wall)
+//    - After TP1: Move to breakeven
+//    - After TP2: Move to TP1 level (lock in profits)
+//    - Use trailing stop based on ATR for final position
+//
+// 6. Exit Signals:
+//    - Red triangle down = Technical deterioration
+//    - Break below 50 MA weekly = Major weakness
+//    - RSI < 40 + MACD negative = Momentum reversing
+//    - Don't fight the exit signals - protect capital
 //
 // ============================================================================

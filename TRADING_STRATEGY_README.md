@@ -120,6 +120,178 @@ Look at the **top-right corner** of your chart. You'll see a status table showin
    - **MA Alignment Achieved** - MAs just aligned
    - **MACD-H Crossed Positive** - Momentum turning positive
    - **Stochastic Above 20** - Early warning signal
+   - **TP1/TP2/TP3 Hit** - Take profit targets reached
+   - **Exit Signal** - Technical deterioration detected
+   - **Stop Loss Hit** - Stop loss level breached
+
+## 💰 Take Profit and Exit Management
+
+Managing your exits is just as important as finding good entries. This indicator provides comprehensive exit management tools.
+
+### Take Profit Levels
+
+The indicator automatically calculates **3 take profit targets** using multiple methods:
+
+#### Method 1: ATR Multiple (Default)
+**What it is:** Uses Average True Range to set dynamic targets based on volatility
+
+**Default Settings:**
+- **TP1:** Entry + (2.0 × ATR) - First target, ~30-50% profit take
+- **TP2:** Entry + (3.5 × ATR) - Second target, ~30% profit take
+- **TP3:** Entry + (5.0 × ATR) - Final target, exit or trail remaining
+
+**Best for:** Volatile stocks, adaptive to market conditions
+
+#### Method 2: Risk/Reward Ratio
+**What it is:** Targets based on your initial risk (entry - stop loss)
+
+**Default Settings:**
+- **TP1:** Entry + (2:1 Risk) - 2x your initial risk
+- **TP2:** Entry + (3:1 Risk) - 3x your initial risk
+- **TP3:** Entry + (5:1 Risk) - 5x your initial risk
+
+**Best for:** Consistent risk management, position sizing
+
+#### Method 3: Fibonacci Extensions
+**What it is:** Uses Fibonacci ratios based on your risk amount
+
+**Targets:**
+- **TP1:** Entry + (1.618 × Risk) - Golden ratio
+- **TP2:** Entry + (2.618 × Risk) - Fibonacci extension
+- **TP3:** Entry + (4.236 × Risk) - Extended target
+
+**Best for:** Technical traders, natural price action levels
+
+### Visual Take Profit Display
+
+On your chart you'll see:
+- **Green horizontal lines** at TP1, TP2, TP3 levels
+- **Price labels** showing exact target prices
+- **Brightness:** TP1 is brightest, TP3 is darker green
+- Lines appear after entry signal is triggered
+
+### Stop Loss Management
+
+#### Initial Stop Loss (Automatic)
+The indicator calculates your stop loss at entry using:
+- **Recent swing low** (20-bar lowest low)
+- **50-period MA** on your current timeframe
+- Uses the **lower of the two**, with 1% buffer
+
+**Visual:** Red horizontal line below entry price
+
+#### Trailing Stop (Dynamic)
+**Orange dots** show the trailing stop that moves up with price:
+- Set at (Highest High since entry) - (1.5 × ATR)
+- Only moves up, never down
+- Locks in profits as position runs
+
+### Scaling Out Strategy
+
+The recommended approach is to **scale out in stages**:
+
+```
+Position Sizing Example (100 shares):
+
+Entry Signal → Buy 100 shares
+├─ TP1 Hit → Sell 40 shares (40% position) → Move stop to breakeven
+├─ TP2 Hit → Sell 30 shares (30% position) → Move stop to TP1 level
+└─ TP3 Hit → Sell 30 shares (30% position) → or use trailing stop
+```
+
+**Why scale out?**
+- Locks in profits early (reduces risk)
+- Lets winners run (captures big moves)
+- Reduces emotional decision making
+- Balances risk vs reward
+
+### Exit Signals
+
+The indicator monitors for **deteriorating conditions** and signals exits:
+
+#### Red Triangle Down = Exit Signal
+Appears when multiple conditions deteriorate:
+- Price breaks below 50 MA weekly
+- RSI drops below 40 AND MACD-H turns negative
+- Momentum reversing
+
+#### Exit Alert Types
+
+1. **Exit Signal** - General deterioration detected
+2. **Stop Loss Hit** - Price touched stop loss level
+3. **Broke Below 50 MA** - Major trend weakening
+4. **Momentum Weakening** - RSI + MACD showing bearish divergence
+
+### Managing Winners - Step by Step
+
+**Stage 1: Entry**
+```
+✓ Entry signal fires
+✓ Take profit levels appear
+✓ Stop loss set below swing low/50MA
+✓ Enter position
+```
+
+**Stage 2: TP1 Hit (First Target)**
+```
+✓ Alert fires: "TP1 Hit"
+→ Take 30-50% profits
+→ Move stop to breakeven
+→ Let rest run to TP2
+```
+
+**Stage 3: TP2 Hit (Second Target)**
+```
+✓ Alert fires: "TP2 Hit"
+→ Take another 30% profits
+→ Move stop to TP1 level (lock in gains)
+→ Trail remaining position
+```
+
+**Stage 4: TP3 or Trail (Final Target)**
+```
+Option A: TP3 Hit
+→ Exit remaining position
+→ Lock in full profits
+
+Option B: Trail with Stop
+→ Use trailing stop (orange dots)
+→ Let it run until stopped out
+→ Capture extended moves
+```
+
+### Stop Loss Progression
+
+Your stop loss should **evolve** as the trade progresses:
+
+| Stage | Stop Loss Level | Risk Level |
+|-------|----------------|------------|
+| Initial Entry | Below swing low/50MA | Full risk |
+| After TP1 | Move to breakeven | No risk |
+| After TP2 | Move to TP1 price | Locked profit |
+| After TP3 | Trail with ATR stop | Maximum profit |
+
+### When to Exit Early
+
+**Don't wait for stop loss if:**
+- Exit signal appears (red triangle)
+- Breaks below 50 MA weekly with volume
+- RSI drops sharply below 40
+- MACD-H crosses negative with momentum
+- Major news/catalyst changes thesis
+- Positioning deteriorates (check GEX/DEX)
+
+**Protect your capital first, profits second**
+
+### Risk/Reward Visualization
+
+The indicator shows your risk/reward ratio:
+- **Risk:** Entry price - Stop loss = R
+- **TP1:** Reward of 2R (2:1)
+- **TP2:** Reward of 3-3.5R (3:1 to 3.5:1)
+- **TP3:** Reward of 5R (5:1)
+
+**Never enter a trade with less than 2:1 reward/risk ratio**
 
 ## 🔺 The Complete Golden Triangle Setup
 
@@ -196,14 +368,40 @@ When all three elements align:
 
 **Enter the position**
 
-### Step 6: Set Stop Loss
-Place stop loss below the technical level that triggered entry:
-- Below the breakout trend line
-- Below VWAP
-- Below key moving average (50 MA weekly)
-- Below identified put wall support
+### Step 6: Confirm Levels
+After entry, the indicator automatically displays:
+- ✅ **Entry Price** - Your entry point
+- 🔴 **Stop Loss** - Red line (automatically calculated)
+- 🟢 **TP1, TP2, TP3** - Green lines (take profit targets)
+- 🟠 **Trailing Stop** - Orange dots (dynamic stop)
 
-**Use proper risk management - size appropriately**
+**Set alerts for all TP levels and stop loss**
+
+### Step 7: Manage the Position
+Follow the scaling out strategy:
+
+**When TP1 hits:**
+- Take 30-50% profits off the table
+- Move stop loss to breakeven
+- Monitor for TP2
+
+**When TP2 hits:**
+- Take another 30% profits
+- Move stop to TP1 level (lock in gains)
+- Begin trailing remaining position
+
+**When TP3 hits or trailing:**
+- Option A: Exit final 30% at TP3
+- Option B: Use trailing stop for extended runs
+
+### Step 8: Monitor Exit Signals
+Watch for exit warnings:
+- 🔻 **Red triangle down** = Exit signal
+- **50 MA break** = Trend weakening
+- **RSI < 40** = Momentum failing
+- **MACD negative** = Reversal possible
+
+**Don't hesitate to exit early if conditions deteriorate**
 
 ## ⚙️ Customization Options
 
@@ -219,6 +417,16 @@ The indicator provides several customization options in the settings:
 - **Stochastic:** Adjust %K length (14), %D smoothing (3), threshold (20)
 - **RSI:** Adjust length (14) and threshold (50)
 - **TTM Squeeze:** Adjust Bollinger Bands and Keltner Channel parameters
+
+### Take Profit & Exit Settings
+- **TP Calculation Method:** Choose ATR Multiple, Risk/Reward Ratio, Fibonacci, or All
+- **ATR Length:** Adjust ATR calculation period (default: 14)
+- **ATR Multipliers:** Customize TP1 (2.0), TP2 (3.5), TP3 (5.0)
+- **Risk/Reward Ratios:** Adjust RR for TP1 (2:1), TP2 (3:1), TP3 (5:1)
+- **Trailing Stop ATR:** Set trailing stop distance (default: 1.5x ATR)
+- **Show TP Levels:** Toggle take profit lines on/off
+- **Show Stop Loss:** Toggle stop loss display
+- **Show Exit Signals:** Toggle exit warning triangles
 
 ### Visual Options
 - **Show Entry Signals:** Toggle triangle markers
